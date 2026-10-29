@@ -138,10 +138,10 @@ class PracticeStateTests(unittest.TestCase):
 
 
 class PresentationTests(unittest.TestCase):
-    def test_style_suggestions_have_distinct_optional_section(self):
+    def test_style_suggestions_have_distinct_section(self):
         rendered = format_result(outcome())
         self.assertIn("文法の修正", rendered)
-        self.assertIn("表現の提案（任意）", rendered)
+        self.assertIn("### 表現の提案\n", rendered)
 
     def test_learner_markdown_cannot_create_remote_image_or_html(self):
         result = outcome()

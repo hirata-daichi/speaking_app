@@ -201,7 +201,7 @@ def format_result(outcome: EvaluationOutcome) -> str:
 
 {correction_table(result.key_corrections)}
 
-### 表現の提案（任意）
+### 表現の提案
 
 {correction_table(result.expression_suggestions)}
 
