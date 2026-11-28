@@ -1,4 +1,5 @@
 """Opt-in, live quality regression checks using the configured local Ollama model."""
+
 from __future__ import annotations
 
 import argparse
@@ -10,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from feedback import ServiceError, evaluate_answer
+from services import ServiceError, evaluate_answer
 
 
 def findings(case, outcome):
@@ -46,7 +47,7 @@ def main():
         if len(cases) != len(set(args.case)):
             parser.error("Unknown case ID")
     if args.limit:
-        cases = cases[:args.limit]
+        cases = cases[: args.limit]
     results = []
     for case in cases:
         start = time.monotonic()
@@ -54,15 +55,24 @@ def main():
         try:
             outcome = evaluate_answer(case["question"], case["text"], case["level"])
             issues = findings(case, outcome)
-            result = dict(id=case["id"], status="pass" if not issues else "needs_review", issues=issues,
-                          quality_checked=outcome.quality_checked, report=outcome.report.model_dump(), notices=outcome.notices)
+            result = dict(
+                id=case["id"],
+                status="pass" if not issues else "needs_review",
+                issues=issues,
+                quality_checked=outcome.quality_checked,
+                report=outcome.report.model_dump(),
+                notices=outcome.notices,
+            )
         except ServiceError as exc:
             result = dict(id=case["id"], status="error", error=str(exc))
         result["elapsed_seconds"] = round(time.monotonic() - start, 2)
         results.append(result)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(results, ensure_ascii=False, indent=2))
-        print(json.dumps({k: v for k, v in result.items() if k not in ("report", "notices")}, ensure_ascii=False), flush=True)
+        print(
+            json.dumps({k: v for k, v in result.items() if k not in ("report", "notices")}, ensure_ascii=False),
+            flush=True,
+        )
     summary = {state: sum(item["status"] == state for item in results) for state in ("pass", "needs_review", "error")}
     print(json.dumps(summary), flush=True)
     # These are regression indicators, not a guarantee of educational correctness.

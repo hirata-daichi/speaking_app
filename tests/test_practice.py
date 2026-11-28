@@ -2,8 +2,8 @@ import copy
 import threading
 import unittest
 
-from feedback import QuestionResult, ServiceError
 from practice import PracticeSession, format_result
+from services import QuestionResult, ServiceError
 from tests.common import QUESTION, TEXT, outcome
 
 
@@ -30,7 +30,11 @@ class PracticeStateTests(unittest.TestCase):
         self.assertEqual(session.transcript, "")
         self.assertIsNone(session.outcome)
         self.assertEqual(len(session.history), 1)
-        self.assertTrue(session.finish_question(revision, "Beginner", "Daily Life", QuestionResult("What is your favorite part of the day?")))
+        self.assertTrue(
+            session.finish_question(
+                revision, "Beginner", "Daily Life", QuestionResult("What is your favorite part of the day?")
+            )
+        )
 
     def test_settings_change_invalidates_question_and_old_result(self):
         session = new_session()
@@ -45,8 +49,14 @@ class PracticeStateTests(unittest.TestCase):
         session = PracticeSession()
         old_revision, _ = session.begin_question("Beginner", "Food")
         new_revision, _ = session.begin_question("Advanced", "Travel")
-        self.assertTrue(session.finish_question(new_revision, "Advanced", "Travel", QuestionResult("How can tourism help local communities?")))
-        self.assertFalse(session.finish_question(old_revision, "Beginner", "Food", QuestionResult("What food do you like?")))
+        self.assertTrue(
+            session.finish_question(
+                new_revision, "Advanced", "Travel", QuestionResult("How can tourism help local communities?")
+            )
+        )
+        self.assertFalse(
+            session.finish_question(old_revision, "Beginner", "Food", QuestionResult("What food do you like?"))
+        )
         self.assertEqual(session.question.level, "Advanced")
 
     def test_audio_change_invalidates_transcription_in_flight(self):
@@ -116,10 +126,12 @@ class PracticeStateTests(unittest.TestCase):
         started = threading.Event()
         resume = threading.Event()
         accepted = []
+
         def delayed_completion():
             started.set()
             resume.wait(2)
             accepted.append(session.save_evaluation(snapshot, outcome()))
+
         worker = threading.Thread(target=delayed_completion)
         worker.start()
         self.assertTrue(started.wait(2))
@@ -145,10 +157,10 @@ class PresentationTests(unittest.TestCase):
 
     def test_learner_markdown_cannot_create_remote_image_or_html(self):
         result = outcome()
-        result.report.corrected_answer = '![image](https://example.com/pixel) <script>alert(1)</script>'
+        result.report.corrected_answer = "![image](https://example.com/pixel) <script>alert(1)</script>"
         rendered = format_result(result)
-        self.assertNotIn('![image](', rendered)
-        self.assertNotIn('<script>', rendered)
+        self.assertNotIn("![image](", rendered)
+        self.assertNotIn("<script>", rendered)
 
 
 if __name__ == "__main__":

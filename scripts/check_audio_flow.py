@@ -1,4 +1,5 @@
 """Opt-in real audio/LLM integration check through Gradio's processing pipeline."""
+
 from __future__ import annotations
 
 import asyncio
@@ -21,7 +22,7 @@ from fastapi.testclient import TestClient
 from gradio.state_holder import SessionState
 
 from app import build_demo
-from feedback import ServiceError, transcribe_audio
+from services import ServiceError, transcribe_audio
 
 
 async def invoke(demo, state, name, values):
@@ -72,14 +73,20 @@ async def main():
         retry_index = next(i for i, fn in demo.fns.items() if fn.fn and fn.fn.__name__ == "retry_action")
         outputs = demo.fns[retry_index].outputs
         audio_index = next(i for i, component in enumerate(outputs) if isinstance(component, gr.Audio))
-        text_index = next(i for i, component in enumerate(outputs) if isinstance(component, gr.Textbox) and component.label.startswith("文字起こし"))
+        text_index = next(
+            i
+            for i, component in enumerate(outputs)
+            if isinstance(component, gr.Textbox) and component.label.startswith("文字起こし")
+        )
         assert frames[0][audio_index].get("value") is None
         assert frames[0][text_index]["value"] == ""
         summary["retry_clears_rendered_audio_and_text"] = True
         await invoke(demo, state, "settings_action", [None])
         assert current.question is None and current.transcript == ""
         summary["settings_reset"] = True
-        oversized = client.post("/gradio_api/upload", files={"files": ("too-large.wav", b"x" * (21 * 1024 * 1024), "audio/wav")})
+        oversized = client.post(
+            "/gradio_api/upload", files={"files": ("too-large.wav", b"x" * (21 * 1024 * 1024), "audio/wav")}
+        )
         summary["oversized_upload_status"] = oversized.status_code
         assert oversized.status_code == 413
     with tempfile.NamedTemporaryFile(suffix=".wav") as silence:

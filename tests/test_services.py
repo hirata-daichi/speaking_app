@@ -1,4 +1,3 @@
-import copy
 import json
 import tempfile
 import unittest
@@ -9,9 +8,9 @@ from unittest.mock import Mock, patch
 
 from pydantic import ValidationError
 
-import feedback as services
+import services
 from practice import format_result
-from tests.common import QUESTION, TEXT, REVIEW, encoded, report_dict
+from tests.common import QUESTION, REVIEW, TEXT, encoded, report_dict
 
 
 class OutputValidationTests(unittest.TestCase):
@@ -54,7 +53,9 @@ class OutputValidationTests(unittest.TestCase):
 
     def test_quotation_must_exist_in_learner_text(self):
         candidate = report_dict()
-        candidate["key_corrections"] = [{"original": "I went swimming", "corrected": "I swam", "reason_ja": "動詞を修正しました。"}]
+        candidate["key_corrections"] = [
+            {"original": "I went swimming", "corrected": "I swam", "reason_ja": "動詞を修正しました。"}
+        ]
         with patch.object(services, "call_ollama", return_value=encoded(candidate)) as call:
             with self.assertRaises(services.ModelOutputError):
                 services.evaluate_answer(QUESTION, TEXT, "Beginner")
@@ -74,7 +75,9 @@ class OutputValidationTests(unittest.TestCase):
 
     def test_no_op_corrections_removed_instead_of_shown(self):
         candidate = report_dict()
-        candidate["key_corrections"] = [{"original": "We played soccer", "corrected": "We played soccer", "reason_ja": "変更はありません。"}]
+        candidate["key_corrections"] = [
+            {"original": "We played soccer", "corrected": "We played soccer", "reason_ja": "変更はありません。"}
+        ]
         with patch.object(services, "call_ollama", side_effect=[encoded(candidate), encoded(REVIEW)]):
             result = services.evaluate_answer(QUESTION, TEXT, "Beginner")
         self.assertTrue(result.quality_checked)
@@ -107,7 +110,11 @@ class EvaluationTests(unittest.TestCase):
         review = {**REVIEW, "grammar_feedback_supported": False}
         candidate = report_dict()
         candidate["feedback_ja"]["grammar_points"] = "UNSUPPORTED_GRAMMAR_ADVICE"
-        with patch.object(services, "call_ollama", side_effect=[encoded(candidate), encoded(review), encoded(candidate), encoded(review)]):
+        with patch.object(
+            services,
+            "call_ollama",
+            side_effect=[encoded(candidate), encoded(review), encoded(candidate), encoded(review)],
+        ):
             result = services.evaluate_answer(QUESTION, TEXT, "Beginner")
         rendered = format_result(result)
         self.assertFalse(result.quality_checked)
@@ -117,14 +124,20 @@ class EvaluationTests(unittest.TestCase):
 
     def test_quality_rejection_regenerates_once_and_can_recover(self):
         bad_review = {**REVIEW, "feedback_consistent": False}
-        with patch.object(services, "call_ollama", side_effect=[encoded(report_dict()), encoded(bad_review), encoded(report_dict()), encoded(REVIEW)]) as call:
+        with patch.object(
+            services,
+            "call_ollama",
+            side_effect=[encoded(report_dict()), encoded(bad_review), encoded(report_dict()), encoded(REVIEW)],
+        ) as call:
             result = services.evaluate_answer(QUESTION, TEXT, "Beginner")
         self.assertTrue(result.quality_checked)
         self.assertEqual(call.call_count, 4)
         self.assertIn("review_notes_to_address", json.loads(call.call_args_list[2].args[0]))
 
     def test_quality_service_failure_preserves_report_and_retries_possible(self):
-        with patch.object(services, "call_ollama", side_effect=[encoded(report_dict()), services.ServiceError("確認処理の接続失敗")]):
+        with patch.object(
+            services, "call_ollama", side_effect=[encoded(report_dict()), services.ServiceError("確認処理の接続失敗")]
+        ):
             result = services.evaluate_answer(QUESTION, TEXT, "Beginner")
         self.assertFalse(result.quality_checked)
         self.assertEqual(result.report.scores.total, 19)
@@ -133,7 +146,9 @@ class EvaluationTests(unittest.TestCase):
     def test_sample_retry_failure_preserves_grading(self):
         candidate = report_dict()
         candidate["model_answer"] = "日本語の回答です。"
-        with patch.object(services, "call_ollama", side_effect=[encoded(candidate), encoded(REVIEW), services.ServiceError("timeout")]):
+        with patch.object(
+            services, "call_ollama", side_effect=[encoded(candidate), encoded(REVIEW), services.ServiceError("timeout")]
+        ):
             result = services.evaluate_answer(QUESTION, TEXT, "Beginner")
         self.assertTrue(result.quality_checked)
         self.assertEqual(result.report.scores.total, 19)
@@ -145,7 +160,16 @@ class EvaluationTests(unittest.TestCase):
     def test_sample_retry_rechecks_language(self):
         candidate = report_dict()
         candidate["model_answer"] = "日本語です。"
-        with patch.object(services, "call_ollama", side_effect=[encoded(candidate), encoded(REVIEW), encoded({"answer": "再び日本語です。"}), encoded({"answer": "まだ日本語です。"})]):
+        with patch.object(
+            services,
+            "call_ollama",
+            side_effect=[
+                encoded(candidate),
+                encoded(REVIEW),
+                encoded({"answer": "再び日本語です。"}),
+                encoded({"answer": "まだ日本語です。"}),
+            ],
+        ):
             result = services.evaluate_answer(QUESTION, TEXT, "Beginner")
         self.assertEqual(result.report.model_answer, "")
 
@@ -153,7 +177,9 @@ class EvaluationTests(unittest.TestCase):
         candidate = report_dict()
         del candidate["model_answer"]
         answer = "I went shopping. I bought some fruit."
-        with patch.object(services, "call_ollama", side_effect=[encoded(candidate), encoded(REVIEW), encoded({"answer": answer})]):
+        with patch.object(
+            services, "call_ollama", side_effect=[encoded(candidate), encoded(REVIEW), encoded({"answer": answer})]
+        ):
             result = services.evaluate_answer(QUESTION, TEXT, "Beginner")
         self.assertEqual(result.report.model_answer, answer)
 
@@ -188,7 +214,12 @@ class QuestionTests(unittest.TestCase):
 
     def test_empty_preamble_non_english_and_duplicate_questions_fall_back(self):
         previous = "What food do you like?"
-        for raw in ("", encoded({"question": "Sure, here is a question:"}), encoded({"question": "日本語で好きな食べ物は何ですか？"}), encoded({"question": previous})):
+        for raw in (
+            "",
+            encoded({"question": "Sure, here is a question:"}),
+            encoded({"question": "日本語で好きな食べ物は何ですか？"}),
+            encoded({"question": previous}),
+        ):
             with self.subTest(raw=raw), patch.object(services, "call_ollama", return_value=raw):
                 result = services.create_question("Beginner", "Food", True, previous)
             self.assertEqual(result.source, "fixed")
@@ -203,7 +234,10 @@ class QuestionTests(unittest.TestCase):
 class AudioAndTransportTests(unittest.TestCase):
     def test_transcription_joins_segments_and_uses_english_vad(self):
         model = Mock()
-        model.transcribe.return_value = ([SimpleNamespace(text=" Hello. "), SimpleNamespace(text=" It was fun. ")], None)
+        model.transcribe.return_value = (
+            [SimpleNamespace(text=" Hello. "), SimpleNamespace(text=" It was fun. ")],
+            None,
+        )
         audio = Path(__file__).resolve().parents[1] / "samples/weekend.wav"
         with patch.object(services, "get_whisper_model", return_value=model):
             self.assertEqual(services.transcribe_audio(str(audio)), "Hello. It was fun.")
@@ -234,7 +268,10 @@ class AudioAndTransportTests(unittest.TestCase):
         model = Mock()
         model.transcribe.return_value = ([], None)
         audio = Path(__file__).resolve().parents[1] / "samples/weekend.wav"
-        with patch.object(services, "get_whisper_model", return_value=model), self.assertRaisesRegex(services.ServiceError, "文字起こしできません"):
+        with (
+            patch.object(services, "get_whisper_model", return_value=model),
+            self.assertRaisesRegex(services.ServiceError, "文字起こしできません"),
+        ):
             services.transcribe_audio(str(audio))
 
     def test_http_request_uses_schema_and_timeout(self):
@@ -246,7 +283,10 @@ class AudioAndTransportTests(unittest.TestCase):
         self.assertEqual(post.call_args.kwargs["timeout"], (5, services.LLM_TIMEOUT_SECONDS))
 
     def test_connection_and_timeout_messages_do_not_expose_internal_exception(self):
-        for error in (services.requests.ConnectionError("secret internal path"), services.requests.Timeout("secret internal path")):
+        for error in (
+            services.requests.ConnectionError("secret internal path"),
+            services.requests.Timeout("secret internal path"),
+        ):
             with self.subTest(error=type(error).__name__), patch.object(services.requests, "post", side_effect=error):
                 with self.assertRaises(services.ServiceError) as context:
                     services.call_ollama("input", schema={}, system="instructions")

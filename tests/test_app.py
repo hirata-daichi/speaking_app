@@ -4,8 +4,8 @@ from unittest.mock import patch
 
 os.environ["GRADIO_ANALYTICS_ENABLED"] = "False"
 import app
-from feedback import QuestionResult, ServiceError
 from practice import PracticeSession
+from services import QuestionResult, ServiceError
 from tests.common import QUESTION, TEXT, outcome
 
 
@@ -56,9 +56,11 @@ class InterfaceFlowTests(unittest.TestCase):
 
     def test_stale_evaluation_does_not_render_or_save_result(self):
         session = session_with_question()
+
         def delayed_result(*args):
             session.reset_settings()
             return outcome()
+
         with patch.object(app.services, "evaluate_answer", side_effect=delayed_result):
             frames = list(callback("evaluation_action")(TEXT, session))
         self.assertEqual(session.history, [])
@@ -67,9 +69,11 @@ class InterfaceFlowTests(unittest.TestCase):
 
     def test_stale_question_generation_does_not_override_settings(self):
         session = PracticeSession()
+
         def delayed_question(*args):
             session.reset_settings()
             return QuestionResult("What food do you like?")
+
         with patch.object(app.services, "create_question", side_effect=delayed_question):
             list(callback("question_action")("Beginner", "Food", True, session))
         self.assertIsNone(session.question)
@@ -79,7 +83,9 @@ class InterfaceFlowTests(unittest.TestCase):
         values = callback("example_action")(session)
         self.assertTrue(app.SAMPLE_AUDIO.is_file())
         self.assertEqual(session.question.text, QUESTION)
-        self.assertTrue(any(isinstance(value, dict) and value.get("value") == str(app.SAMPLE_AUDIO) for value in values.values()))
+        self.assertTrue(
+            any(isinstance(value, dict) and value.get("value") == str(app.SAMPLE_AUDIO) for value in values.values())
+        )
         session.save_evaluation(session.snapshot(TEXT), outcome())
         callback("retry_action")(session)
         self.assertEqual(len(session.history), 1)
@@ -93,7 +99,11 @@ class InterfaceFlowTests(unittest.TestCase):
                 session.edit_transcript(TEXT)
                 values = callback(action)(session)
                 media = next(value for component, value in values.items() if component.get_block_name() == "audio")
-                text = next(value for component, value in values.items() if component.label == "文字起こし（認識内容を確認・修正できます）")
+                text = next(
+                    value
+                    for component, value in values.items()
+                    if component.label == "文字起こし（認識内容を確認・修正できます）"
+                )
                 self.assertIsNone(media["value"])
                 self.assertEqual(text["value"], "")
                 self.assertEqual(media["interactive"], action == "retry_action")
@@ -102,7 +112,11 @@ class InterfaceFlowTests(unittest.TestCase):
         session = session_with_question()
         session.edit_transcript(TEXT)
         values = callback("audio_action")(session)
-        text = next(value for component, value in values.items() if component.label == "文字起こし（認識内容を確認・修正できます）")
+        text = next(
+            value
+            for component, value in values.items()
+            if component.label == "文字起こし（認識内容を確認・修正できます）"
+        )
         self.assertEqual(text["value"], "")
         self.assertEqual(session.transcript, "")
 
@@ -111,7 +125,12 @@ class InterfaceFlowTests(unittest.TestCase):
         result = outcome()
         result.report.model_answer = ""
         session.save_evaluation(session.snapshot(TEXT), result)
-        with patch.object(app.services, "generate_english_model_answer", return_value="I went hiking. It was fun.") as generate, patch.object(app.services, "evaluate_answer") as evaluate:
+        with (
+            patch.object(
+                app.services, "generate_english_model_answer", return_value="I went hiking. It was fun."
+            ) as generate,
+            patch.object(app.services, "evaluate_answer") as evaluate,
+        ):
             list(callback("sample_answer_action")(session))
         generate.assert_called_once_with(QUESTION, "Beginner")
         evaluate.assert_not_called()
@@ -123,7 +142,9 @@ class InterfaceFlowTests(unittest.TestCase):
         result = outcome()
         result.report.model_answer = ""
         session.save_evaluation(session.snapshot(TEXT), result)
-        with patch.object(app.services, "generate_english_model_answer", side_effect=ServiceError("模範回答の取得失敗")):
+        with patch.object(
+            app.services, "generate_english_model_answer", side_effect=ServiceError("模範回答の取得失敗")
+        ):
             list(callback("sample_answer_action")(session))
         self.assertIs(session.outcome, result)
         self.assertEqual(session.transcript, TEXT)
@@ -133,9 +154,10 @@ class InterfaceFlowTests(unittest.TestCase):
         self.assertIn("先に", str(list(frames[0].values())))
 
     def test_http_page_and_config_work_with_new_dependencies(self):
+        import gradio as gr
         from fastapi import FastAPI
         from fastapi.testclient import TestClient
-        import gradio as gr
+
         web = gr.mount_gradio_app(FastAPI(), app.demo, path="/", max_file_size="20mb", run_history=False)
         with TestClient(web) as client:
             self.assertEqual(client.get("/").status_code, 200)
@@ -145,7 +167,11 @@ class InterfaceFlowTests(unittest.TestCase):
 
     def test_invalid_port_gets_actionable_error(self):
         for value in ("invalid", "0", "65536"):
-            with self.subTest(value=value), patch.dict(os.environ, {"GRADIO_SERVER_PORT": value}), self.assertRaisesRegex(ValueError, "1〜65535"):
+            with (
+                self.subTest(value=value),
+                patch.dict(os.environ, {"GRADIO_SERVER_PORT": value}),
+                self.assertRaisesRegex(ValueError, "1〜65535"),
+            ):
                 app.get_server_port()
 
 

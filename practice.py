@@ -1,4 +1,5 @@
 """Per-browser practice state and result presentation."""
+
 from __future__ import annotations
 
 import copy
@@ -9,7 +10,7 @@ from datetime import datetime
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from feedback import EvaluationOutcome, QuestionResult, ServiceError, validate_choices
+from services import EvaluationOutcome, QuestionResult, ServiceError, validate_choices
 
 
 @dataclass(frozen=True)
@@ -37,7 +38,9 @@ class Attempt:
 
 
 class PracticeSession:
-    def __init__(self, revision=None, question=None, transcript="", outcome=None, history=None, previous_questions=None):
+    def __init__(
+        self, revision=None, question=None, transcript="", outcome=None, history=None, previous_questions=None
+    ):
         self.revision = revision or uuid4().hex
         self.question: Question | None = question
         self.transcript = transcript
@@ -49,8 +52,11 @@ class PracticeSession:
     def __deepcopy__(self, memo):
         with self._lock:
             clone = PracticeSession(
-                revision=self.revision, question=self.question, transcript=self.transcript,
-                outcome=copy.deepcopy(self.outcome, memo), history=copy.deepcopy(self.history, memo),
+                revision=self.revision,
+                question=self.question,
+                transcript=self.transcript,
+                outcome=copy.deepcopy(self.outcome, memo),
+                history=copy.deepcopy(self.history, memo),
                 previous_questions=copy.deepcopy(self.previous_questions, memo),
             )
         memo[id(self)] = clone
@@ -130,11 +136,16 @@ class PracticeSession:
 
     def history_rows(self) -> list[list[str]]:
         with self._lock:
-            return [[
-                item.timestamp, item.question.text, item.question.level,
-                f"{item.outcome.report.scores.total} / 20" if item.outcome.quality_checked else "確認待ち",
-                item.transcript,
-            ] for item in reversed(self.history)]
+            return [
+                [
+                    item.timestamp,
+                    item.question.text,
+                    item.question.level,
+                    f"{item.outcome.report.scores.total} / 20" if item.outcome.quality_checked else "確認待ち",
+                    item.transcript,
+                ]
+                for item in reversed(self.history)
+            ]
 
     def clear_history(self) -> None:
         with self._lock:
@@ -151,8 +162,10 @@ class PracticeSession:
             previous = attempts[-2] if len(attempts) > 1 else None
             if not previous:
                 return f"**前回の回答**\n\n{escape_markdown(last.transcript)}\n\n「同じ質問に再挑戦」で回答し直せます。"
+
             def score(item):
                 return f"{item.outcome.report.scores.total} / 20" if item.outcome.quality_checked else "確認待ち"
+
             return (
                 f"**前回の回答（{score(previous)}）**\n\n{escape_markdown(previous.transcript)}\n\n"
                 f"**今回の回答（{score(last)}）**\n\n{escape_markdown(last.transcript)}\n\n"
@@ -177,7 +190,11 @@ def correction_table(items) -> str:
 def format_result(outcome: EvaluationOutcome) -> str:
     result = outcome.report
     notices = "\n\n".join(escape_markdown(text) for text in outcome.notices)
-    sample = escape_markdown(result.model_answer) if result.model_answer else "未取得です。「模範回答だけ再取得」を利用できます。"
+    sample = (
+        escape_markdown(result.model_answer)
+        if result.model_answer
+        else "未取得です。「模範回答だけ再取得」を利用できます。"
+    )
     if not outcome.quality_checked:
         return f"{notices}\n\n### 元の回答\n\n{escape_markdown(result.corrected_answer)}\n\n### 模範回答\n\n{sample}"
     scores = result.scores

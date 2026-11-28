@@ -1,0 +1,9 @@
+line-length = 120
+target-version = "py312"
+
+[lint]
+extend-select = ["I", "B", "UP"]
+
+[lint.per-file-ignores]
+# sys.path にプロジェクトのルートを追加してから、アプリのモジュールを読み込むため
+"scripts/*" = ["E402"]

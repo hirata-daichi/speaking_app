@@ -1,7 +1,7 @@
 import copy
 import json
 
-from feedback import Evaluation, EvaluationOutcome
+from services import Evaluation, EvaluationOutcome
 
 QUESTION = "What did you do last weekend?"
 TEXT = "I visited a park with my friends last weekend. We played soccer and had lunch together."
@@ -18,7 +18,12 @@ REPORT = {
     },
     "model_answer": "I went hiking with my family. We enjoyed the sunshine.",
 }
-REVIEW = {"meaning_preserved": True, "grammar_feedback_supported": True, "feedback_consistent": True, "reason_ja": "元の意味と正しい文法が保たれています。"}
+REVIEW = {
+    "meaning_preserved": True,
+    "grammar_feedback_supported": True,
+    "feedback_consistent": True,
+    "reason_ja": "元の意味と正しい文法が保たれています。",
+}
 
 
 def report_dict():
@@ -30,4 +35,6 @@ def encoded(value):
 
 
 def outcome(approved=True):
-    return EvaluationOutcome(Evaluation.model_validate(report_dict()), approved, [] if approved else ["添削内容の確認が必要です。"])
+    return EvaluationOutcome(
+        Evaluation.model_validate(report_dict()), approved, [] if approved else ["添削内容の確認が必要です。"]
+    )
