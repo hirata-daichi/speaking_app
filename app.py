@@ -13,6 +13,11 @@ from practice import PracticeSession, format_result
 from question_bank import QUESTION_BANK
 
 SAMPLE_AUDIO = Path(__file__).parent / "samples" / "weekend.wav"
+ANSWER_AUDIO_ID = "answer-audio"
+# 録音中に並ぶ「停止」と一時停止（‖）が紛らわしいため、一時停止を隠して「停止」だけにする。
+# .pause-button はGradio内部のクラス名なので、Gradioを更新したら表示を確認すること。
+CUSTOM_CSS = f"#{ANSWER_AUDIO_ID} .pause-button {{ display: none !important; }}"
+RECORDING_GUIDE = "マイクの「録音」を押して英語で答え、話し終えたら「停止」を押してください。音声ファイルも選べます。"
 
 
 def build_demo() -> gr.Blocks:
@@ -27,7 +32,7 @@ def build_demo() -> gr.Blocks:
         with gr.Accordion(open=True):
             gr.Markdown("""
 1. レベルとトピックを選び、「新しい質問」を押します。
-2. 2分以内の英語回答を録音するか、音声ファイルを選びます。
+2. マイクの「録音」を押して英語で答え、話し終えたら「停止」を押します（2分以内）。音声ファイルを選んでも構いません。
 3. 「文字起こし」を押し、聞き取り間違いだけを修正します。
 4. 「この文章を採点」を押します。改善後は「同じ質問に再挑戦」を使えます。
 
@@ -47,7 +52,11 @@ def build_demo() -> gr.Blocks:
         question = gr.Textbox(label="質問", lines=2, interactive=False)
         question_details = gr.Markdown("レベルとトピックを選び、新しい質問を作成してください。")
         audio = gr.Audio(
-            sources=["microphone", "upload"], type="filepath", label="あなたの回答（2分・20MB以内）", interactive=False
+            sources=["microphone", "upload"],
+            type="filepath",
+            label="あなたの回答（2分・20MB以内）",
+            interactive=False,
+            elem_id=ANSWER_AUDIO_ID,
         )
         transcribe = gr.Button("文字起こし", interactive=False)
         transcript = gr.Textbox(
@@ -152,7 +161,7 @@ def build_demo() -> gr.Blocks:
                 yield unchanged()
                 return
             yield {
-                **ready(current, result.notice or "録音するか、音声ファイルを選んでください。"),
+                **ready(current, result.notice or RECORDING_GUIDE),
                 question: result.text,
                 question_details: f"出題条件：{selected_level} / {selected_topic}",
                 comparison: current.comparison(),
@@ -337,4 +346,4 @@ def get_server_port() -> int:
 demo = build_demo()
 
 if __name__ == "__main__":
-    demo.launch(server_port=get_server_port(), max_file_size="20mb", footer_links=[], run_history=False)
+    demo.launch(server_port=get_server_port(), max_file_size="20mb", footer_links=[], run_history=False, css=CUSTOM_CSS)

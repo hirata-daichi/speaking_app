@@ -165,6 +165,18 @@ class InterfaceFlowTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertIn("components", response.json())
 
+    def test_recording_pause_button_is_hidden_on_answer_audio(self):
+        import gradio as gr
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+
+        web = gr.mount_gradio_app(FastAPI(), app.demo, path="/", css=app.CUSTOM_CSS, run_history=False)
+        with TestClient(web) as client:
+            config = client.get("/config").json()
+        self.assertIn(f"#{app.ANSWER_AUDIO_ID} .pause-button", config["css"])
+        audio = next(item for item in config["components"] if item["type"] == "audio")
+        self.assertEqual(audio["props"]["elem_id"], app.ANSWER_AUDIO_ID)
+
     def test_invalid_port_gets_actionable_error(self):
         for value in ("invalid", "0", "65536"):
             with (
